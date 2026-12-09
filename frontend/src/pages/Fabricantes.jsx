@@ -26,9 +26,13 @@ function Fabricantes() {
     }
   }, []);
 
-  useEffect(() => {
-    obtenerFabricantes();
-  }, [obtenerFabricantes]);
+ useEffect(() => {
+  const cargarFabricantes = async () => {
+    await obtenerFabricantes();
+  };
+
+  cargarFabricantes();
+}, [obtenerFabricantes]);
 
   const limpiarFormulario = () => {
     setNombre("");

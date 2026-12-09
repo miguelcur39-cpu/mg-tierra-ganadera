@@ -37,9 +37,15 @@ function Articulos() {
   }, []);
 
   useEffect(() => {
-    obtenerArticulos();
-    obtenerFabricantes();
-  }, [obtenerArticulos, obtenerFabricantes]);
+  const cargarDatos = async () => {
+    await Promise.all([
+      obtenerArticulos(),
+      obtenerFabricantes()
+    ]);
+  };
+
+  cargarDatos();
+}, [obtenerArticulos, obtenerFabricantes]);
 
   const limpiarFormulario = () => {
     setNombre("");
