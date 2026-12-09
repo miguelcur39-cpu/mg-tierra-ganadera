@@ -1,6 +1,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 
+const API = "https://mg-tierra-ganadera.onrender.com";
+
 function Fabricantes() {
   const [fabricantes, setFabricantes] = useState([]);
   const [nombre, setNombre] = useState("");
@@ -11,31 +13,22 @@ function Fabricantes() {
 
   const obtenerFabricantes = useCallback(async () => {
     try {
-      const respuesta = await fetch("http://localhost:3001/fabricantes");
-      if (!respuesta.ok) throw new Error("Error al consultar fabricantes");
-      setFabricantes(await respuesta.json());
+      const respuesta = await fetch(`${API}/fabricantes`);
+
+      if (!respuesta.ok) {
+        throw new Error("Error al consultar fabricantes");
+      }
+
+      const datos = await respuesta.json();
+      setFabricantes(datos);
     } catch (error) {
-      console.error(error);
+      console.error("Error al consultar fabricantes:", error);
     }
   }, []);
 
   useEffect(() => {
-    let activo = true;
-
-    fetch("http://localhost:3001/fabricantes")
-      .then((respuesta) => {
-        if (!respuesta.ok) throw new Error("Error al consultar fabricantes");
-        return respuesta.json();
-      })
-      .then((datos) => {
-        if (activo) setFabricantes(datos);
-      })
-      .catch((error) => console.error(error));
-
-    return () => {
-      activo = false;
-    };
-  }, []);
+    obtenerFabricantes();
+  }, [obtenerFabricantes]);
 
   const limpiarFormulario = () => {
     setNombre("");
@@ -45,28 +38,48 @@ function Fabricantes() {
     setIdBusqueda("");
   };
 
+  // REGISTRAR O ACTUALIZAR FABRICANTE
   const guardarFabricante = async (e) => {
     e.preventDefault();
 
     const fabricante = {
-      nombre,
-      pais,
+      nombre: nombre.trim(),
+      pais: pais.trim(),
       fecha_fundacion: fechaFundacion
     };
+
+    if (!fabricante.nombre || !fabricante.pais || !fabricante.fecha_fundacion) {
+      alert("Completa todos los campos");
+      return;
+    }
 
     try {
       const respuesta = await fetch(
         idEditar
-          ? `http://localhost:3001/fabricantes/${idEditar}`
-          : "http://localhost:3001/fabricantes",
+          ? `${API}/fabricantes/${idEditar}`
+          : `${API}/fabricantes`,
         {
           method: idEditar ? "PUT" : "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json"
+          },
           body: JSON.stringify(fabricante)
         }
       );
 
-      if (!respuesta.ok) throw new Error("No se pudo guardar");
+      if (!respuesta.ok) {
+        let detalle = {};
+
+        try {
+          detalle = await respuesta.json();
+        } catch {
+          detalle = {};
+        }
+
+        throw new Error(
+          detalle.mensaje || `Error del servidor: ${respuesta.status}`
+        );
+      }
 
       alert(
         idEditar
@@ -76,12 +89,14 @@ function Fabricantes() {
 
       limpiarFormulario();
       await obtenerFabricantes();
+
     } catch (error) {
-      console.error(error);
-      alert("Ocurrió un error al guardar el fabricante");
+      console.error("Error al guardar fabricante:", error);
+      alert(error.message || "Ocurrió un error al guardar el fabricante");
     }
   };
 
+  // BUSCAR FABRICANTE POR ID
   const buscarFabricante = () => {
     if (!idBusqueda.trim()) {
       alert("Escribe el ID del fabricante");
@@ -94,54 +109,77 @@ function Fabricantes() {
     );
 
     if (resultado) {
-      setNombre(resultado.nombre);
-      setPais(resultado.pais);
+      setNombre(resultado.nombre || "");
+      setPais(resultado.pais || "");
+
       setFechaFundacion(
         resultado.fecha_fundacion
           ? String(resultado.fecha_fundacion).slice(0, 10)
           : ""
       );
+
       setIdEditar(resultado.idfabricante);
-      alert("Fabricante encontrado");
+
+      alert("Fabricante encontrado. Ahora puedes actualizarlo.");
     } else {
-      setNombre("");
-      setPais("");
-      setFechaFundacion("");
-      setIdEditar(null);
       alert("No se encontró ningún fabricante con ese ID");
     }
   };
 
+  // ELIMINAR FABRICANTE
   const eliminarFabricante = async () => {
-    if (!idEditar) return;
+    if (!idEditar) {
+      alert("Primero busca un fabricante para eliminarlo");
+      return;
+    }
 
-    if (!window.confirm("¿Deseas borrar este fabricante?")) return;
+    if (!window.confirm("¿Deseas borrar este fabricante?")) {
+      return;
+    }
 
     try {
       const respuesta = await fetch(
-        `http://localhost:3001/fabricantes/${idEditar}`,
-        { method: "DELETE" }
+        `${API}/fabricantes/${idEditar}`,
+        {
+          method: "DELETE"
+        }
       );
 
       if (!respuesta.ok) {
-        throw new Error("No se pudo borrar el fabricante");
+        let detalle = {};
+
+        try {
+          detalle = await respuesta.json();
+        } catch {
+          detalle = {};
+        }
+
+        throw new Error(
+          detalle.mensaje || `Error del servidor: ${respuesta.status}`
+        );
       }
 
       alert("Fabricante borrado correctamente");
+
       limpiarFormulario();
       await obtenerFabricantes();
+
     } catch (error) {
-      console.error(error);
-      alert("No se pudo borrar. Comprueba si tiene artículos relacionados.");
+      console.error("Error al eliminar fabricante:", error);
+      alert(error.message || "No se pudo eliminar el fabricante");
     }
   };
 
   return (
-    <section id="fabricantes" className="min-h-screen scroll-mt-40 p-8 bg-slate-100">
+    <section
+      id="fabricantes"
+      className="min-h-screen scroll-mt-40 p-8 bg-slate-100"
+    >
       <h2 className="text-3xl font-bold text-slate-800 mb-6">
         CRUD FABRICANTES
       </h2>
 
+      {/* FORMULARIO */}
       <form
         onSubmit={guardarFabricante}
         className="bg-white p-6 rounded-lg shadow-md mb-8 max-w-2xl"
@@ -156,6 +194,7 @@ function Fabricantes() {
           value={nombre}
           onChange={(e) => setNombre(e.target.value)}
           className="w-full border p-2 rounded mb-4"
+          placeholder="Nombre del fabricante"
           required
         />
 
@@ -165,6 +204,7 @@ function Fabricantes() {
           value={pais}
           onChange={(e) => setPais(e.target.value)}
           className="w-full border p-2 rounded mb-4"
+          placeholder="País"
           required
         />
 
@@ -178,7 +218,10 @@ function Fabricantes() {
         />
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-5">
-          <button type="submit" className="bg-green-800 text-white font-bold py-3 px-4 rounded-lg w-full">
+          <button
+            type="submit"
+            className="bg-green-800 hover:bg-green-900 text-white font-bold py-3 px-4 rounded-lg w-full"
+          >
             {idEditar ? "Actualizar" : "Guardar"}
           </button>
 
@@ -186,17 +229,22 @@ function Fabricantes() {
             type="button"
             onClick={eliminarFabricante}
             disabled={!idEditar}
-            className="bg-red-700 disabled:bg-gray-300 text-white font-bold py-3 px-4 rounded-lg w-full"
+            className="bg-red-700 hover:bg-red-800 disabled:bg-gray-300 text-white font-bold py-3 px-4 rounded-lg w-full"
           >
             Borrar
           </button>
 
-          <button type="button" onClick={limpiarFormulario} className="bg-gray-600 text-white font-bold py-3 px-4 rounded-lg w-full">
+          <button
+            type="button"
+            onClick={limpiarFormulario}
+            className="bg-gray-600 hover:bg-gray-700 text-white font-bold py-3 px-4 rounded-lg w-full"
+          >
             Limpiar
           </button>
         </div>
       </form>
 
+      {/* BUSCAR FABRICANTE */}
       <div className="bg-white p-6 rounded-lg shadow-md mb-8 max-w-2xl">
         <h3 className="text-xl font-bold mb-4 text-center">
           Buscar fabricante por ID
@@ -211,30 +259,22 @@ function Fabricantes() {
           className="w-full border p-3 rounded"
         />
 
-        <div style={{ textAlign: "center", marginTop: "20px" }}>
+        <div className="text-center mt-5">
           <button
             type="button"
             onClick={buscarFabricante}
-            style={{
-              backgroundColor: "#24543b",
-              color: "#ffffff",
-              padding: "12px 40px",
-              borderRadius: "8px",
-              border: "none",
-              fontWeight: "bold",
-              fontSize: "16px",
-              cursor: "pointer",
-              minWidth: "140px",
-              boxShadow: "0 3px 6px rgba(0,0,0,0.2)"
-            }}
+            className="bg-green-900 hover:bg-green-950 text-white py-3 px-10 rounded-lg font-bold"
           >
             Buscar
           </button>
         </div>
       </div>
 
+      {/* TABLA DE FABRICANTES */}
       <div className="bg-white p-6 rounded-lg shadow-md overflow-x-auto">
-        <h3 className="text-xl font-bold mb-4">Lista de fabricantes</h3>
+        <h3 className="text-xl font-bold mb-4">
+          Lista de fabricantes
+        </h3>
 
         <table className="w-full border-collapse">
           <thead>
@@ -249,10 +289,19 @@ function Fabricantes() {
           <tbody>
             {fabricantes.map((fabricante) => (
               <tr key={fabricante.idfabricante}>
-                <td className="p-3 border text-center">{fabricante.idfabricante}</td>
-                <td className="p-3 border">{fabricante.nombre}</td>
-                <td className="p-3 border">{fabricante.pais}</td>
+                <td className="p-3 border text-center">
+                  {fabricante.idfabricante}
+                </td>
+
                 <td className="p-3 border">
+                  {fabricante.nombre}
+                </td>
+
+                <td className="p-3 border">
+                  {fabricante.pais}
+                </td>
+
+                <td className="p-3 border text-center">
                   {fabricante.fecha_fundacion
                     ? String(fabricante.fecha_fundacion).slice(0, 10)
                     : ""}

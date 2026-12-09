@@ -1,6 +1,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 
+const API = "https://mg-tierra-ganadera.onrender.com";
+
 function Articulos() {
   const [articulos, setArticulos] = useState([]);
   const [fabricantes, setFabricantes] = useState([]);
@@ -12,46 +14,32 @@ function Articulos() {
 
   const obtenerArticulos = useCallback(async () => {
     try {
-      const respuesta = await fetch("http://localhost:3001/articulos");
+      const respuesta = await fetch(`${API}/articulos`);
       if (!respuesta.ok) throw new Error("Error al consultar artículos");
-      setArticulos(await respuesta.json());
+
+      const datos = await respuesta.json();
+      setArticulos(datos);
     } catch (error) {
-      console.error(error);
+      console.error("Error al consultar artículos:", error);
+    }
+  }, []);
+
+  const obtenerFabricantes = useCallback(async () => {
+    try {
+      const respuesta = await fetch(`${API}/fabricantes`);
+      if (!respuesta.ok) throw new Error("Error al consultar fabricantes");
+
+      const datos = await respuesta.json();
+      setFabricantes(datos);
+    } catch (error) {
+      console.error("Error al consultar fabricantes:", error);
     }
   }, []);
 
   useEffect(() => {
-    let activo = true;
-
-    const cargarDatos = async () => {
-      try {
-        const [respuestaArticulos, respuestaFabricantes] = await Promise.all([
-          fetch("http://localhost:3001/articulos"),
-          fetch("http://localhost:3001/fabricantes")
-        ]);
-
-        if (!respuestaArticulos.ok || !respuestaFabricantes.ok) {
-          throw new Error("No se pudieron cargar los datos");
-        }
-
-        const datosArticulos = await respuestaArticulos.json();
-        const datosFabricantes = await respuestaFabricantes.json();
-
-        if (activo) {
-          setArticulos(datosArticulos);
-          setFabricantes(datosFabricantes);
-        }
-      } catch (error) {
-        console.error(error);
-      }
-    };
-
-    cargarDatos();
-
-    return () => {
-      activo = false;
-    };
-  }, []);
+    obtenerArticulos();
+    obtenerFabricantes();
+  }, [obtenerArticulos, obtenerFabricantes]);
 
   const limpiarFormulario = () => {
     setNombre("");
@@ -65,24 +53,37 @@ function Articulos() {
     e.preventDefault();
 
     const articulo = {
-      nombre,
+      nombre: nombre.trim(),
       precio: Number(precio),
       idfabricante: Number(idfabricante)
     };
 
+    if (!articulo.nombre || !precio || !idfabricante ||
+        articulo.precio < 0) {
+      alert("Completa todos los campos correctamente");
+      return;
+    }
+
     try {
       const respuesta = await fetch(
         idEditar
-          ? `http://localhost:3001/articulos/${idEditar}`
-          : "http://localhost:3001/articulos",
+          ? `${API}/articulos/${idEditar}`
+          : `${API}/articulos`,
         {
           method: idEditar ? "PUT" : "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json"
+          },
           body: JSON.stringify(articulo)
         }
       );
 
-      if (!respuesta.ok) throw new Error("No se pudo guardar el artículo");
+      if (!respuesta.ok) {
+        const detalle = await respuesta.json().catch(() => ({}));
+        throw new Error(
+          detalle.mensaje || "No se pudo guardar el artículo"
+        );
+      }
 
       alert(
         idEditar
@@ -92,9 +93,10 @@ function Articulos() {
 
       limpiarFormulario();
       await obtenerArticulos();
+
     } catch (error) {
-      console.error(error);
-      alert("Ocurrió un error al guardar el artículo");
+      console.error("Error al guardar artículo:", error);
+      alert(error.message);
     }
   };
 
@@ -105,43 +107,50 @@ function Articulos() {
     }
 
     const resultado = articulos.find(
-      (articulo) => String(articulo.idarticulo) === idBusqueda.trim()
+      (articulo) =>
+        String(articulo.idarticulo) === idBusqueda.trim()
     );
 
     if (resultado) {
-      setNombre(resultado.nombre);
+      setNombre(resultado.nombre || "");
       setPrecio(String(resultado.precio));
       setIdfabricante(String(resultado.idfabricante));
       setIdEditar(resultado.idarticulo);
-      alert("Artículo encontrado");
+
+      alert("Artículo encontrado. Ya puedes actualizarlo.");
     } else {
-      setNombre("");
-      setPrecio("");
-      setIdfabricante("");
-      setIdEditar(null);
       alert("No se encontró ningún artículo con ese ID");
     }
   };
 
   const eliminarArticulo = async () => {
-    if (!idEditar) return;
+    if (!idEditar) {
+      alert("Primero busca un artículo para eliminarlo");
+      return;
+    }
 
     if (!window.confirm("¿Deseas borrar este artículo?")) return;
 
     try {
       const respuesta = await fetch(
-        `http://localhost:3001/articulos/${idEditar}`,
+        `${API}/articulos/${idEditar}`,
         { method: "DELETE" }
       );
 
-      if (!respuesta.ok) throw new Error("No se pudo borrar el artículo");
+      if (!respuesta.ok) {
+        const detalle = await respuesta.json().catch(() => ({}));
+        throw new Error(
+          detalle.mensaje || "No se pudo borrar el artículo"
+        );
+      }
 
       alert("Artículo borrado correctamente");
       limpiarFormulario();
       await obtenerArticulos();
+
     } catch (error) {
-      console.error(error);
-      alert("Ocurrió un error al borrar el artículo");
+      console.error("Error al borrar artículo:", error);
+      alert(error.message);
     }
   };
 
@@ -154,7 +163,10 @@ function Articulos() {
   };
 
   return (
-    <section id="articulos" className="min-h-screen scroll-mt-40 p-8 bg-slate-100">
+    <section
+      id="articulos"
+      className="min-h-screen scroll-mt-40 p-8 bg-slate-100"
+    >
       <h2 className="text-3xl font-bold text-slate-800 mb-6">
         CRUD ARTÍCULOS
       </h2>
@@ -173,6 +185,7 @@ function Articulos() {
           value={nombre}
           onChange={(e) => setNombre(e.target.value)}
           className="w-full border p-2 rounded mb-4"
+          placeholder="Nombre del artículo"
           required
         />
 
@@ -184,6 +197,7 @@ function Articulos() {
           value={precio}
           onChange={(e) => setPrecio(e.target.value)}
           className="w-full border p-2 rounded mb-4"
+          placeholder="Precio"
           required
         />
 
@@ -195,16 +209,21 @@ function Articulos() {
           required
         >
           <option value="">Selecciona un fabricante</option>
-
           {fabricantes.map((fabricante) => (
-            <option key={fabricante.idfabricante} value={fabricante.idfabricante}>
+            <option
+              key={fabricante.idfabricante}
+              value={fabricante.idfabricante}
+            >
               {fabricante.nombre}
             </option>
           ))}
         </select>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-5">
-          <button type="submit" className="bg-green-800 text-white font-bold py-3 px-4 rounded-lg w-full">
+          <button
+            type="submit"
+            className="bg-green-800 hover:bg-green-900 text-white font-bold py-3 px-4 rounded-lg w-full"
+          >
             {idEditar ? "Actualizar" : "Guardar"}
           </button>
 
@@ -212,12 +231,16 @@ function Articulos() {
             type="button"
             onClick={eliminarArticulo}
             disabled={!idEditar}
-            className="bg-red-700 disabled:bg-gray-300 text-white font-bold py-3 px-4 rounded-lg w-full"
+            className="bg-red-700 hover:bg-red-800 disabled:bg-gray-300 text-white font-bold py-3 px-4 rounded-lg w-full"
           >
             Borrar
           </button>
 
-          <button type="button" onClick={limpiarFormulario} className="bg-gray-600 text-white font-bold py-3 px-4 rounded-lg w-full">
+          <button
+            type="button"
+            onClick={limpiarFormulario}
+            className="bg-gray-600 hover:bg-gray-700 text-white font-bold py-3 px-4 rounded-lg w-full"
+          >
             Limpiar
           </button>
         </div>
@@ -237,22 +260,11 @@ function Articulos() {
           className="w-full border p-3 rounded"
         />
 
-        <div style={{ textAlign: "center", marginTop: "20px" }}>
+        <div className="text-center mt-5">
           <button
             type="button"
             onClick={buscarArticulo}
-            style={{
-              backgroundColor: "#24543b",
-              color: "#ffffff",
-              padding: "12px 40px",
-              borderRadius: "8px",
-              border: "none",
-              fontWeight: "bold",
-              fontSize: "16px",
-              cursor: "pointer",
-              minWidth: "140px",
-              boxShadow: "0 3px 6px rgba(0,0,0,0.2)"
-            }}
+            className="bg-green-900 hover:bg-green-950 text-white py-3 px-10 rounded-lg font-bold"
           >
             Buscar
           </button>
@@ -260,7 +272,9 @@ function Articulos() {
       </div>
 
       <div className="bg-white p-6 rounded-lg shadow-md overflow-x-auto">
-        <h3 className="text-xl font-bold mb-4">Lista de artículos</h3>
+        <h3 className="text-xl font-bold mb-4">
+          Lista de artículos
+        </h3>
 
         <table className="w-full border-collapse">
           <thead>
@@ -275,8 +289,12 @@ function Articulos() {
           <tbody>
             {articulos.map((articulo) => (
               <tr key={articulo.idarticulo}>
-                <td className="p-3 border text-center">{articulo.idarticulo}</td>
-                <td className="p-3 border">{articulo.nombre}</td>
+                <td className="p-3 border text-center">
+                  {articulo.idarticulo}
+                </td>
+                <td className="p-3 border">
+                  {articulo.nombre}
+                </td>
                 <td className="p-3 border">
                   ${Number(articulo.precio).toFixed(2)}
                 </td>
