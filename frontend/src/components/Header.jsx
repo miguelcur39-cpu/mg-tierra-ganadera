@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 
 function Header() {
@@ -10,6 +9,11 @@ function Header() {
     setMenuAdministracion(false);
   };
 
+  const alternarMenu = () => {
+    setMenuAbierto((anterior) => !anterior);
+    setMenuAdministracion(false);
+  };
+
   return (
     <header>
       <h1>MG TIERRA GANADERA</h1>
@@ -17,7 +21,7 @@ function Header() {
       <button
         type="button"
         className="boton-menu-movil"
-        onClick={() => setMenuAbierto(!menuAbierto)}
+        onClick={alternarMenu}
         aria-label={menuAbierto ? "Cerrar menú" : "Abrir menú"}
         aria-expanded={menuAbierto}
       >
@@ -41,7 +45,9 @@ function Header() {
         <div className="menu-administracion">
           <button
             type="button"
-            onClick={() => setMenuAdministracion(!menuAdministracion)}
+            onClick={() =>
+              setMenuAdministracion((anterior) => !anterior)
+            }
             aria-expanded={menuAdministracion}
           >
             Administración ▾
@@ -49,8 +55,13 @@ function Header() {
 
           {menuAdministracion && (
             <div className="submenu-administracion">
-              <a href="#fabricantes" onClick={cerrarMenu}>Fabricantes</a>
-              <a href="#articulos" onClick={cerrarMenu}>Artículos</a>
+              <a href="#fabricantes" onClick={cerrarMenu}>
+                Fabricantes
+              </a>
+
+              <a href="#articulos" onClick={cerrarMenu}>
+                Artículos
+              </a>
             </div>
           )}
         </div>
